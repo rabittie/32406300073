@@ -1,0 +1,16 @@
+@startuml
+left to right direction
+actor "买家" as buyer
+
+rectangle "交易订单子系统" {
+  usecase "买家购买商品" as UC_Buy
+  usecase "查看商品详情" as UC_View
+  usecase "创建订单" as UC_Create
+  usecase "支付订单" as UC_Pay
+}
+
+buyer --> UC_Buy
+UC_Buy ..> UC_View : <<include>>
+UC_Buy ..> UC_Create : <<include>>
+UC_Buy ..> UC_Pay : <<include>>
+@enduml

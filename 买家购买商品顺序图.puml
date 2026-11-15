@@ -1,0 +1,21 @@
+@startuml
+actor 买家
+participant "交易系统" as 系统
+participant "支付接口" as 支付
+
+买家 -> 系统 : 1. 点击购买(提交订单)
+activate 系统
+系统 -> 系统 : 2. 校验商品状态及买家余额
+系统 --> 买家 : 3. 返回订单确认页面
+deactivate 系统
+
+买家 -> 系统 : 4. 确认支付
+activate 系统
+系统 -> 支付 : 5. 请求扣款
+activate 支付
+支付 --> 系统 : 6. 扣款成功
+deactivate 支付
+系统 -> 系统 : 7. 更新订单状态为“已支付”
+系统 --> 买家 : 8. 提示购买成功
+deactivate 系统
+@enduml
