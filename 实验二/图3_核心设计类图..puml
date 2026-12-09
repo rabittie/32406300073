@@ -1,0 +1,42 @@
+@startuml
+class OrderController {
+  +createOrder(buyerId, productId)
+}
+
+interface OrderService {
+  +createOrder(buyerId, productId) : boolean
+}
+
+class OrderServiceImpl {
+  -orderDAO : OrderDAO
+  +createOrder(buyerId, productId) : boolean
+}
+
+interface OrderDAO {
+  +insertOrder(order : Order) : void
+  +updateProductStatus(productId : String, status : String) : void
+}
+
+class Buyer {
+  -buyerId : String
+  -nickname : String
+}
+
+class Product {
+  -productId : String
+  -price : Double
+  -status : String
+}
+
+class Order {
+  -orderId : String
+  -amount : Double
+  -status : String
+}
+
+OrderController --> OrderService : 调用
+OrderServiceImpl ..|> OrderService : 实现
+OrderServiceImpl --> OrderDAO : 调用
+Order "1" --> "1" Product : 包含
+Buyer "1" --> "0..*" Order : 发起
+@enduml

@@ -1,0 +1,21 @@
+@startuml
+package "UI Layer (表现层)" {
+  class OrderPage
+  class ProductPage
+}
+
+package "Service Layer (业务逻辑层)" {
+  interface OrderService
+  class OrderServiceImpl
+}
+
+package "DAO Layer (数据访问层)" {
+  interface OrderDAO
+  class OrderDAOImpl
+}
+
+OrderPage ..> OrderService : 调用
+OrderServiceImpl ..|> OrderService : 实现
+OrderServiceImpl ..> OrderDAO : 调用
+OrderDAOImpl ..|> OrderDAO : 实现
+@enduml

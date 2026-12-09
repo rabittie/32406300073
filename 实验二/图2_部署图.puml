@@ -1,0 +1,16 @@
+@startuml
+node "Client (Web Browser)" as Client {
+  component "Browser" as Browser
+}
+
+node "WebServer (Tomcat)" as WebServer {
+  artifact "TradeSystem.war" as War
+}
+
+node "DatabaseServer (MySQL)" as DB {
+  database "MySQL Database" as Mysql
+}
+
+Client -- WebServer : <<protocol>>\nHTTP/HTTPS
+WebServer -- DB : <<protocol>>\nJDBC
+@enduml

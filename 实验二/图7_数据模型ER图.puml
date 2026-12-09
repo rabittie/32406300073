@@ -1,0 +1,33 @@
+@startuml
+hide circle
+skinparam linetype ortho
+
+entity "Buyer (买家)" as buyer {
+  * buyer_id : VARCHAR <<PK>>
+  --
+  nickname : VARCHAR
+  credit_score : INT
+}
+
+entity "Product (商品)" as product {
+  * product_id : VARCHAR <<PK>>
+  --
+  seller_id : VARCHAR <<FK>>
+  title : VARCHAR
+  price : DECIMAL
+  status : VARCHAR
+}
+
+entity "Order (订单)" as order {
+  * order_id : VARCHAR <<PK>>
+  --
+  buyer_id : VARCHAR <<FK>>
+  product_id : VARCHAR <<FK>>
+  amount : DECIMAL
+  status : VARCHAR
+  create_time : DATETIME
+}
+
+buyer ||--o{ order : "发起"
+product ||--o| order : "被包含于"
+@enduml

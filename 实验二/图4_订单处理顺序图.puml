@@ -1,0 +1,55 @@
+@startuml
+actor Buyer
+participant "OrderPage" as UI
+participant "OrderController" as Controller
+participant "OrderService" as Service
+participant "OrderDAO" as DAO
+database "MySQL" as DB
+
+Buyer -> UI : 点击“立即购买”
+UI -> Controller : createOrder(buyerId, productId)
+activate Controller
+
+Controller -> Service : createOrder(buyerId, productId)
+activate Service
+
+Service -> DAO : queryProductStatus(productId)
+activate DAO
+DAO -> DB : SELECT status FROM product
+activate DB
+DB --> DAO : status = "待售"
+deactivate DB
+DAO --> Service : available
+deactivate DAO
+
+alt 库存校验成功 (商品待售)
+    Service -> DAO : insertOrder(order)
+    activate DAO
+    DAO -> DB : INSERT INTO order
+    activate DB
+    DB --> DAO : success
+    deactivate DB
+    DAO --> Service : success
+    deactivate DAO
+    
+    Service -> DAO : updateProductStatus(productId, "已售")
+    activate DAO
+    DAO -> DB : UPDATE product SET status="已售"
+    activate DB
+    DB --> DAO : success
+    deactivate DB
+    DAO --> Service : success
+    deactivate DAO
+    
+    Service --> Controller : 返回成功
+    Controller --> UI : 返回成功
+    UI --> Buyer : 显示支付页面
+else 库存校验失败 (已被购买)
+    Service --> Controller : 返回失败(商品已售罄)
+    Controller --> UI : 返回失败
+    UI --> Buyer : 提示“商品已被他人拍下”
+end
+
+deactivate Service
+deactivate Controller
+@enduml
