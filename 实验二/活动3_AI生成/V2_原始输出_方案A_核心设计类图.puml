@@ -1,0 +1,89 @@
+@startuml
+skinparam classAttributeIconSize 0
+
+package "Controller Layer" {
+  class OrderController {
+    +buyItem(itemId: Long, buyerId: Long): Result
+  }
+}
+
+package "Service Layer" {
+  interface OrderService {
+    +createOrderAndDeductBalance(itemId: Long, buyerId: Long): Order
+  }
+  class OrderServiceImpl {
+    -itemDAO: ItemDAO
+    -orderDAO: OrderDAO
+    -buyerDAO: BuyerDAO
+    +createOrderAndDeductBalance(itemId: Long, buyerId: Long): Order
+  }
+}
+
+package "DAO Layer" {
+  interface ItemDAO {
+    +getById(id: Long): Item
+    +updateStatusWithVersion(itemId: Long, newStatus: String, oldVersion: Integer): Integer
+  }
+  interface OrderDAO {
+    +save(order: Order): void
+  }
+  interface BuyerDAO {
+    +getById(id: Long): Buyer
+    +updateBalance(buyerId: Long, amount: BigDecimal): Integer
+  }
+}
+
+package "Model (Anemic)" {
+  class Buyer {
+    -id: Long
+    -username: String
+    -balance: BigDecimal
+    +getBalance(): BigDecimal
+    +setBalance(b: BigDecimal): void
+  }
+  class Item {
+    -id: Long
+    -price: BigDecimal
+    -status: String
+    -version: Integer
+    +getPrice(): BigDecimal
+    +getStatus(): String
+    +getVersion(): Integer
+    +setStatus(s: String): void
+  }
+  class Order {
+    -id: Long
+    -amount: BigDecimal
+    -status: String
+    +setAmount(a: BigDecimal): void
+    +setStatus(s: String): void
+  }
+}
+
+OrderController --> OrderService
+OrderServiceImpl ..|> OrderService
+OrderServiceImpl --> ItemDAO
+OrderServiceImpl --> OrderDAO
+OrderServiceImpl --> BuyerDAO
+OrderServiceImpl --> Item
+OrderServiceImpl --> Order
+
+Buyer "1" -- "0..*" Order : places >
+Item "1" -- "0..1" Order : contains >
+
+note right of OrderServiceImpl
+  <<Transactional>>
+  事务控制：
+  1. 校验买家余额 (Buyer.balance >= Item.price)
+  2. 扣减买家余额 (BuyerDAO.updateBalance)
+  3. 修改商品状态 (ItemDAO.updateStatusWithVersion)
+  4. 生成订单 (OrderDAO.save)
+  若任一步骤失败则整体回滚。
+end note
+
+note bottom of Item
+  并发控制：
+  使用乐观锁 (version) 防止
+  同一件二手物品被多人同时购买
+end note
+@enduml

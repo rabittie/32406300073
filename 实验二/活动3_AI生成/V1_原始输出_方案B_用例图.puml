@@ -1,0 +1,18 @@
+@startuml
+left to right direction
+skinparam packageStyle rectangle
+
+actor "买家 (Buyer)" as Buyer
+
+rectangle "校园闲置物品交易系统" {
+  usecase "买家购买商品" as UC_Buy
+  usecase "查看商品详情" as UC_ViewDetail
+  usecase "创建订单" as UC_CreateOrder
+  usecase "支付订单" as UC_Pay
+
+  Buyer --> UC_Buy
+  UC_Buy ..> UC_ViewDetail : <<include>>
+  UC_Buy ..> UC_CreateOrder : <<include>>
+  UC_Buy ..> UC_Pay : <<include>>
+}
+@enduml

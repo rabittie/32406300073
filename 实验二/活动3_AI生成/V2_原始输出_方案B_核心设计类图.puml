@@ -1,0 +1,92 @@
+@startuml
+skinparam classAttributeIconSize 0
+
+package "Interface Layer" {
+  class OrderController {
+    +buyItem(itemId: Long, buyerId: Long): Result
+  }
+}
+
+package "Application Layer" {
+  class OrderAppService {
+    -itemRepository: ItemRepository
+    -orderRepository: OrderRepository
+    -buyerRepository: BuyerRepository
+    +executePurchase(itemId: Long, buyerId: Long): void
+  }
+}
+
+package "Domain Layer" {
+  class Buyer {
+    -id: Long
+    -balance: BigDecimal
+    +pay(amount: BigDecimal): void
+  }
+  
+  class Item {
+    -id: Long
+    -price: BigDecimal
+    -status: ItemStatus
+    -version: Integer
+    +purchase(): Order
+  }
+  
+  class Order {
+    -id: Long
+    -amount: BigDecimal
+    -status: OrderStatus
+    +pay(): void
+  }
+  
+  enum ItemStatus {
+    ON_SALE
+    SOLD
+  }
+}
+
+package "Infrastructure Layer" {
+  interface ItemRepository {
+    +findById(id: Long): Item
+    +updateWithOptimisticLock(item: Item): boolean
+  }
+  interface OrderRepository {
+    +save(order: Order): void
+  }
+  interface BuyerRepository {
+    +findById(id: Long): Buyer
+    +updateBalance(buyer: Buyer): void
+  }
+}
+
+OrderController --> OrderAppService
+OrderAppService --> ItemRepository
+OrderAppService --> OrderRepository
+OrderAppService --> BuyerRepository
+OrderAppService --> Buyer
+OrderAppService --> Item
+
+Buyer "1" -- "0..*" Order : places >
+Item "1" -- "0..1" Order : generates >
+
+note right of OrderAppService
+  <<Transactional>>
+  事务控制：
+  1. 获取 Buyer 和 Item
+  2. 调用 buyer.pay(item.getPrice()) 扣款
+  3. 调用 item.purchase() 生成订单并修改状态
+  4. 调用 buyerRepository.updateBalance()
+  5. 调用 itemRepository.updateWithOptimisticLock()
+  6. 调用 orderRepository.save() 确保订单入库
+end note
+
+note right of Buyer
+  充血模型：
+  pay() 方法内部校验余额是否充足，
+  并执行 balance = balance - amount
+end note
+
+note right of Item
+  并发控制：
+  持久化时由 Repository 利用 version 字段做乐观锁校验
+end note
+@enduml

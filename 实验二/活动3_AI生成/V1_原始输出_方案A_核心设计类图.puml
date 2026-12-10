@@ -1,0 +1,72 @@
+@startuml
+skinparam classAttributeIconSize 0
+
+package "Controller Layer" {
+  class OrderController {
+    +buyItem(itemId: Long, buyerId: Long): Result
+  }
+}
+
+package "Service Layer" {
+  interface OrderService {
+    +createAndPayOrder(itemId: Long, buyerId: Long): Order
+  }
+  class OrderServiceImpl {
+    -itemDAO: ItemDAO
+    -orderDAO: OrderDAO
+    +createAndPayOrder(itemId: Long, buyerId: Long): Order
+  }
+}
+
+package "DAO Layer" {
+  interface ItemDAO {
+    +getById(id: Long): Item
+    +updateStatusWithVersion(itemId: Long, newStatus: String, oldVersion: Integer): Integer
+  }
+  interface OrderDAO {
+    +save(order: Order): void
+  }
+}
+
+package "Model (Anemic)" {
+  class Buyer {
+    -id: Long
+    -username: String
+  }
+  class Item {
+    -id: Long
+    -status: String
+    -version: Integer
+    +getId(): Long
+    +getStatus(): String
+    +getVersion(): Integer
+    +setStatus(status: String): void
+    +setVersion(v: Integer): void
+  }
+  class Order {
+    -id: Long
+    -status: String
+    -createTime: Date
+    +getId(): Long
+    +setStatus(s: String): void
+  }
+}
+
+OrderController --> OrderService
+OrderServiceImpl ..|> OrderService
+OrderServiceImpl --> ItemDAO
+OrderServiceImpl --> OrderDAO
+OrderServiceImpl --> Item
+OrderServiceImpl --> Order
+
+Buyer "1" -- "0..*" Order : places >
+Item "1" -- "0..1" Order : contains >
+
+note right of Item
+  并发控制：
+  更新状态时执行 SQL:
+  UPDATE item SET status='SOLD', version=version+1 
+  WHERE id=? AND version=?
+  若影响行数为0则抛出并发异常
+end note
+@enduml

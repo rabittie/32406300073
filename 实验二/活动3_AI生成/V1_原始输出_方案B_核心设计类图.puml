@@ -1,0 +1,69 @@
+@startuml
+skinparam classAttributeIconSize 0
+
+package "Interface Layer" {
+  class OrderController {
+    +buyItem(itemId: Long, buyerId: Long): Result
+  }
+}
+
+package "Application Layer" {
+  class OrderAppService {
+    -itemRepository: ItemRepository
+    -orderRepository: OrderRepository
+    +executePurchase(itemId: Long, buyerId: Long): void
+  }
+}
+
+package "Domain Layer" {
+  class Buyer {
+    -id: Long
+  }
+  
+  class Item {
+    -id: Long
+    -status: ItemStatus
+    -version: Integer
+    +purchase(): Order
+    +checkAvailability(): boolean
+  }
+  
+  class Order {
+    -id: Long
+    -status: OrderStatus
+    +pay(): void
+  }
+  
+  enum ItemStatus {
+    ON_SALE
+    SOLD
+  }
+}
+
+package "Infrastructure Layer" {
+  interface ItemRepository {
+    +findById(id: Long): Item
+    +updateWithOptimisticLock(item: Item): boolean
+  }
+  interface OrderRepository {
+    +save(order: Order): void
+  }
+}
+
+OrderController --> OrderAppService
+OrderAppService --> ItemRepository
+OrderAppService --> OrderRepository
+OrderAppService --> Item
+
+Buyer "1" -- "0..*" Order : places >
+Item "1" -- "0..1" Order : generates >
+
+note right of Item
+  充血模型逻辑：
+  purchase() 方法内部：
+  1. 检查 status 是否为 ON_SALE
+  2. 修改 status 为 SOLD
+  3. 返回关联的 Order 对象
+  持久化时由 Repository 利用 version 字段做乐观锁校验
+end note
+@enduml
