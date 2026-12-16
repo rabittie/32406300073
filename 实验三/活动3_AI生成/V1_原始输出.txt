@@ -1,0 +1,206 @@
+备选体系结构方案
+方案 A：轻量单体后端 + Neo4j + 轻量前端可视化
+组件构成：
+前端：单页应用，集成 D3.js 或 ECharts 进行图谱渲染与交互。
+后端：单体 Flask/FastAPI 应用，包含路由层、业务逻辑层、Neo4j 驱动封装。
+数据库：Neo4j 图数据库。
+通信关系：
+前端通过 HTTP/RESTful API 与后端通信。
+后端直接通过 Bolt 协议连接 Neo4j。
+所有业务逻辑（图谱查询、指令模拟）均在单体后端进程中处理。
+方案 B：前后端分离 + 服务分层 + Neo4j
+组件构成：
+前端：Vue/React 构建的 SPA，使用 Vuex/Redux 管理图谱状态，组件化封装图谱画布。
+API 网关：统一入口，负责请求路由与跨域处理。
+图谱服务：专门负责 Neo4j 的 CRUD 操作、Cypher 查询构建、图谱数据序列化。
+设备控制服务：负责模拟指令下发、设备状态机管理（不连接真实硬件）。
+数据库：Neo4j 图数据库。
+通信关系：
+前端 -> API 网关 -> 图谱服务/设备控制服务。
+图谱服务 -> Neo4j。
+设备控制服务 -> 内存状态管理或 Redis（模拟状态）。
+关键类图代码
+方案 A 关键类图（轻量单体）
+plantuml
+
+编辑
+
+
+
+@startuml
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+
+package "Frontend" {
+    class GraphView {
+        - chartInstance: ECharts
+        - graphData: Object
+        + initGraph()
+        + renderNodesAndLinks(data: Object)
+        + onNodeClick(nodeId: String)
+        + onControlCommand(deviceId: String, cmd: String)
+    }
+}
+
+package "Backend (Monolith)" {
+    class FlaskApp {
+        + app: Flask
+        + register_routes()
+        + run()
+    }
+
+    class GraphController {
+        + getFullGraph(): Response
+        + getNodeDetails(nodeId: String): Response
+        + sendMockCommand(deviceId: String, payload: Object): Response
+    }
+
+    class Neo4jService {
+        - driver: Driver
+        + connect(uri: String, user: String, pwd: String)
+        + executeQuery(cypher: String, params: Object): List
+        + getDeviceTopology(): Object
+    }
+
+    class DeviceSimulator {
+        + updateSensorValue(sensorId: String, val: Float)
+        + executeActuatorAction(actuatorId: String, action: String)
+    }
+}
+
+package "Database" {
+    class Neo4jDB {
+        <<Database>>
+    }
+}
+
+' Relationships
+GraphView "1" --> "1" GraphController : HTTP/JSON
+FlaskApp "1" *-- "1" GraphController : contains
+FlaskApp "1" *-- "1" Neo4jService : contains
+FlaskApp "1" *-- "1" DeviceSimulator : contains
+GraphController "1" --> "1" Neo4jService : uses
+GraphController "1" --> "1" DeviceSimulator : uses
+Neo4jService "1" --> "1" Neo4jDB : Bolt Protocol
+
+@enduml
+方案 B 关键类图（前后端分离 + 服务分层）
+plantuml
+
+编辑
+
+
+
+@startuml
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+
+package "Frontend (Vue/React)" {
+    class GraphComponent {
+        - state: GraphState
+        - d3Selection: Selection
+        + drawGraph(topology: TopologyDTO)
+        + handleNodeDrag(event: Event)
+        + emitNodeSelect(id: String)
+    }
+
+    class ControlPanel {
+        - selectedDevice: DeviceDTO
+        + showDetails(device: DeviceDTO)
+        + triggerAction(actionType: String, params: Map)
+    }
+
+    class ApiService {
+        + fetchGraph(): Promise<TopologyDTO>
+        + postCommand(cmd: CommandDTO): Promise<Response>
+    }
+}
+
+package "API Gateway" {
+    class Gateway {
+        + routeRequest(req: Request): Response
+    }
+}
+
+package "Graph Service" {
+    class GraphController {
+        + getTopology(): ResponseEntity<TopologyDTO>
+        + searchNode(keyword: String): ResponseEntity<List<NodeDTO>>
+    }
+
+    class GraphRepository {
+        - session: Session
+        + findAllNodes(): List<Node>
+        + findRelationships(nodeId: String): List<Relationship>
+        + updateNodeProperty(id: String, key: String, val: Any)
+    }
+}
+
+package "Device Control Service" {
+    class CommandController {
+        + executeCommand(cmd: CommandDTO): ResponseEntity<StatusDTO>
+    }
+
+    class DeviceManager {
+        - deviceRegistry: Map<String, Device>
+        + registerDevice(device: Device)
+        + dispatchCommand(deviceId: String, action: String)
+    }
+}
+
+package "Domain Model (Shared)" {
+    class Node {
+        + id: String
+        + labels: List<String>
+        + properties: Map<String, Any>
+    }
+
+    class Relationship {
+        + id: String
+        + type: String
+        + startNode: String
+        + endNode: String
+    }
+
+    class Sensor {
+        + type: String
+        + currentValue: Float
+        + unit: String
+        + read()
+    }
+
+    class Actuator {
+        + status: String
+        + execute(action: String)
+    }
+}
+
+package "Database" {
+    class Neo4j {
+        <<Graph Database>>
+    }
+}
+
+' Relationships
+GraphComponent "1" *-- "1" ControlPanel
+GraphComponent "1" --> "1" ApiService : uses
+ControlPanel "1" --> "1" ApiService : uses
+ApiService "1" --> "1" Gateway : HTTP
+
+Gateway "1" --> "1" GraphController : routes
+Gateway "1" --> "1" CommandController : routes
+
+GraphController "1" --> "1" GraphRepository : uses
+CommandController "1" --> "1" DeviceManager : uses
+
+GraphRepository "1" --> "1" Neo4j : Cypher/Bolt
+GraphRepository "1" ..> "0..*" Node : maps
+GraphRepository "1" ..> "0..*" Relationship : maps
+
+DeviceManager "1" o-- "0..*" Sensor : manages
+DeviceManager "1" o-- "0..*" Actuator : manages
+
+@enduml
+备选体系结构方案
+创建于 12-16 19:33
+架构设计已明确，需要我为你生成方案B中Graph Service的核心代码框架，方便后续实验报告撰写吗？

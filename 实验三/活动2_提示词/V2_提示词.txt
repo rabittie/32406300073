@@ -1,0 +1,10 @@
+你上一轮生成的“备选体系结构方案与关键类图”存在以下严重缺陷，请严格修正并重新输出两套方案的完整内容：
+
+1. 领域实体缺失：两套类图均没有完整建模核心实体 User、Gateway、Sensor、Actuator、Location，也没有体现温度传感器具有温度值属性并可执行读取温度动作、执行器具有执行动作。请在方案A与方案B中补齐这些核心实体类及其属性和方法。
+2. 核心关系缺失：必须显式建模并标注 BELONGS_TO（属于）、CONTROLS（控制）、CONNECTED_TO（连接）、LOCATED_IN（位于）四类关系，并给出合理多重性与方向，不能只用通用 Node/Relationship 类替代领域关系。
+3. 方案A只有框架类：方案A类图不能只包含 FlaskApp、GraphController、Neo4jService 等框架类，必须增加 Domain/Graph Model 部分，包含上述核心实体与关系，或让框架服务类显式关联核心领域类。
+4. 方案B模型不一致：Sensor、Actuator、User、Gateway、Location 应作为图节点实体（可继承或实现 GraphNode/Node），并与关系类型建立明确关联；不要出现只有 Sensor/Actuator 而缺少 User、Gateway、Location 的情况。
+5. 过度设计/幻觉：不要引入未要求的 Redis、复杂 API 网关扩展功能；选做的实时数据同步和复杂权限管理保持不实现，仅保留必要组件。
+6. 输出格式：严格按照“先简要列出两套备选架构方案的组件与通信关系，再分别输出两段完整的 PlantUML 关键类图代码（包含类属性、方法、关联关系和多重性）”输出。只输出这两套方案的内容，不要追问，不要省略代码，不要解释性废话。
+
+技术栈仍为 Python Flask/FastAPI + Neo4j + HTML+D3/ECharts 或 Vue/React；图数据库采用 Neo4j 属性图模型，不要用传统关系型数据库的外键表结构硬套。请保留方案A（轻量单体后端 + Neo4j + 轻量前端可视化）和方案B（前后端分离 + 服务分层 + Neo4j）。

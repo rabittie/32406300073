@@ -1,0 +1,303 @@
+备选体系结构方案
+方案 A：轻量单体后端 + Neo4j + 轻量前端可视化
+组件构成：
+前端：HTML5 + D3.js/ECharts，负责图谱渲染、节点拖拽、详情弹窗、模拟指令发送。
+后端：单体 Flask/FastAPI 应用，包含路由层（API）、业务逻辑层（Service）、数据访问层（Repository/DAO）、领域模型层（Domain Model）。
+数据库：Neo4j 图数据库。
+通信关系：
+前端通过 HTTP/RESTful 调用后端 API。
+后端 Service 层调用 Repository 层，Repository 层通过 Neo4j Python Driver 使用 Cypher 语句操作 Neo4j。
+领域模型类（User, Gateway, Sensor, Actuator, Location）在内存中映射 Neo4j 节点与关系。
+方案 B：前后端分离 + 服务分层 + Neo4j
+组件构成：
+前端：Vue/React SPA，组件化开发，使用 Axios 进行通信，D3/ECharts 封装为独立组件。
+后端：拆分为两个轻量服务（或模块化单体）：
+图谱服务：负责 Neo4j 查询、图谱拓扑构建。
+设备控制服务：负责模拟指令下发、设备状态更新（内存模拟）。
+数据库：Neo4j 图数据库。
+通信关系：
+前端 -> HTTP -> 图谱服务 / 设备控制服务。
+图谱服务 -> Neo4j (Bolt)。
+设备控制服务 -> 内存状态管理（不依赖 Redis，仅用字典/对象模拟）。
+共享领域模型库（Shared Domain Model）供两个服务引用。
+关键类图代码
+方案 A 关键类图（轻量单体）
+plantuml
+
+编辑
+
+
+
+@startuml
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+
+package "Frontend (HTML + D3/ECharts)" {
+    class GraphVisualization {
+        - chart: EChartsInstance
+        - graphData: JSON
+        + init()
+        + render(data: JSON)
+        + onNodeClick(nodeId: String)
+    }
+    class ControlPanel {
+        + showDeviceInfo(info: JSON)
+        + sendCommand(deviceId: String, action: String)
+    }
+}
+
+package "Backend (Flask/FastAPI Monolith)" {
+    package "API Layer" {
+        class GraphAPI {
+            + getTopology(): Response
+            + getNodeDetails(id: String): Response
+        }
+        class ControlAPI {
+            + executeAction(deviceId: String, action: String): Response
+        }
+    }
+
+    package "Service Layer" {
+        class GraphService {
+            + buildGraphData(): GraphDTO
+            + findDevice(id: String): DeviceDTO
+        }
+        class DeviceControlService {
+            + simulateCommand(deviceId: String, action: String): Boolean
+        }
+    }
+
+    package "Repository Layer" {
+        class Neo4jRepository {
+            - driver: Driver
+            + connect()
+            + executeRead(cypher: String, params: Map): List
+            + executeWrite(cypher: String, params: Map)
+        }
+    }
+
+    package "Domain Model (Neo4j Nodes & Relationships)" {
+        abstract class GraphNode {
+            + id: String
+            + name: String
+            + properties: Map
+        }
+
+        class User {
+            + userId: String
+            + role: String
+            + login()
+        }
+
+        class Location {
+            + locationId: String
+            + address: String
+            + getDevicesInLocation()
+        }
+
+        class Gateway {
+            + gatewayId: String
+            + ip: String
+            + status: String
+            + connectDevice()
+        }
+
+        class Sensor {
+            + sensorId: String
+            + sensorType: String
+            + currentValue: Float
+            + unit: String
+            + readValue()
+        }
+
+        class Actuator {
+            + actuatorId: String
+            + status: String
+            + executeAction(action: String)
+        }
+
+        class TemperatureSensor {
+            + temperature: Float
+            + readTemperature(): Float
+        }
+
+        class Relationship {
+            + type: String
+            + startNodeId: String
+            + endNodeId: String
+            + properties: Map
+        }
+    }
+}
+
+package "Database" {
+    class Neo4jDB {
+        <<Graph Database>>
+    }
+}
+
+' Frontend Relationships
+GraphVisualization "1" *-- "1" ControlPanel
+GraphVisualization "1" --> "1" GraphAPI : HTTP GET
+ControlPanel "1" --> "1" ControlAPI : HTTP POST
+
+' Backend Internal Relationships
+GraphAPI "1" --> "1" GraphService
+ControlAPI "1" --> "1" DeviceControlService
+GraphService "1" --> "1" Neo4jRepository
+DeviceControlService "1" --> "1" Neo4jRepository
+
+' Domain Model Inheritance
+GraphNode <|-- User
+GraphNode <|-- Location
+GraphNode <|-- Gateway
+GraphNode <|-- Sensor
+GraphNode <|-- Actuator
+Sensor <|-- TemperatureSensor
+
+' Domain Relationships (Mapping to Neo4j Relationships)
+User "1" --> "0..*" Location : LOCATED_IN
+Gateway "1" --> "1" Location : LOCATED_IN
+Sensor "0..*" --> "1" Gateway : CONNECTED_TO
+Actuator "0..*" --> "1" Gateway : CONNECTED_TO
+User "1" --> "0..*" Actuator : CONTROLS
+User "1" --> "0..*" Sensor : BELONGS_TO
+
+' Repository to Domain
+Neo4jRepository "1" ..> "0..*" GraphNode : maps
+Neo4jRepository "1" ..> "0..*" Relationship : maps
+Neo4jRepository "1" --> "1" Neo4jDB : Bolt
+
+@enduml
+方案 B 关键类图（前后端分离 + 服务分层）
+plantuml
+
+编辑
+
+
+
+@startuml
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+
+package "Frontend (Vue/React)" {
+    class GraphCanvasComponent {
+        - graphData: TopologyDTO
+        - d3Svg: Selection
+        + drawGraph()
+        + handleNodeDrag()
+        + emitNodeSelect(id: String)
+    }
+    class DeviceDetailComponent {
+        - deviceInfo: DeviceDTO
+        + displayDetails()
+        + triggerAction(action: String)
+    }
+    class ApiService {
+        + getGraphTopology(): Promise
+        + postControlCommand(cmd: CommandDTO): Promise
+    }
+}
+
+package "Shared Domain Model" {
+    interface GraphNode {
+        + id: String
+        + labels: List<String>
+        + getProperties(): Map
+    }
+
+    class User implements GraphNode {
+        + username: String
+        + role: String
+    }
+
+    class Location implements GraphNode {
+        + name: String
+        + coordinates: String
+    }
+
+    class Gateway implements GraphNode {
+        + ip: String
+        + status: String
+        + registerDevice()
+    }
+
+    class Sensor implements GraphNode {
+        + type: String
+        + lastValue: Float
+        + read()
+    }
+
+    class Actuator implements GraphNode {
+        + status: String
+        + execute(action: String)
+    }
+
+    class TemperatureSensor extends Sensor {
+        + celsius: Float
+        + readTemperature(): Float
+    }
+
+    class GraphRelationship {
+        + type: String
+        + sourceId: String
+        + targetId: String
+    }
+}
+
+package "Graph Service" {
+    class GraphController {
+        + getTopology(): ResponseEntity
+        + searchNodes(q: String): ResponseEntity
+    }
+    class GraphRepository {
+        - neo4jTemplate: Neo4jTemplate
+        + findAllNodes(): List<GraphNode>
+        + findRelationships(nodeId: String): List<GraphRelationship>
+    }
+}
+
+package "Device Control Service" {
+    class CommandController {
+        + sendCommand(cmd: CommandDTO): ResponseEntity
+    }
+    class DeviceStateManager {
+        - deviceCache: Map<String, GraphNode>
+        + updateState(id: String, val: Float)
+        + simulateExecution(id: String, action: String)
+    }
+}
+
+package "Database" {
+    class Neo4j {
+        <<Graph Database>>
+    }
+}
+
+' Frontend Relationships
+GraphCanvasComponent "1" *-- "1" DeviceDetailComponent
+GraphCanvasComponent "1" --> "1" ApiService
+DeviceDetailComponent "1" --> "1" ApiService
+
+' Service Dependencies
+GraphController "1" --> "1" GraphRepository
+CommandController "1" --> "1" DeviceStateManager
+
+' Domain Usage
+GraphRepository "1" ..> "0..*" GraphNode : persists
+GraphRepository "1" ..> "0..*" GraphRelationship : persists
+GraphRepository "1" --> "1" Neo4j : Cypher
+DeviceStateManager "1" o-- "0..*" GraphNode : manages
+
+' Domain Relationships (Explicit Modeling)
+User "1" --> "0..*" Location : LOCATED_IN
+Gateway "1" --> "1" Location : LOCATED_IN
+Sensor "0..*" --> "1" Gateway : CONNECTED_TO
+Actuator "0..*" --> "1" Gateway : CONNECTED_TO
+User "1" --> "0..*" Actuator : CONTROLS
+User "1" --> "0..*" Sensor : BELONGS_TO
+
+@enduml
+备选体系结构方案
+创建于 12-16 19:39
+类图已明确，需要我为你生成方案B中Graph Service的核心实体定义与关系查询代码框架吗？
