@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>知识图谱物联网设备管理平台 · 交互原型</title>
+<script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Microsoft YaHei", system-ui, sans-serif; background: #0f1c2e; color: #e6edf7; overflow: hidden; }
+  #app { display: flex; height: 100vh; }
+  #graph { flex: 1; position: relative; }
+  svg { width: 100%; height: 100%; display: block; cursor: grab; }
+  svg:active { cursor: grabbing; }
+  .link { stroke: #4a6b8a; stroke-width: 1.6px; }
+  .link-label { fill: #8aa4bf; font-size: 12px; text-anchor: middle; pointer-events: none; }
+  .node circle { stroke: #0f1c2e; stroke-width: 2px; cursor: pointer; transition: filter .15s; }
+  .node circle:hover { filter: brightness(1.3); }
+  .node text { fill: #e6edf7; font-size: 12px; text-anchor: middle; pointer-events: none; }
+  .node.sel circle { stroke: #ffd166; stroke-width: 3px; }
+  #panel { width: 320px; background: #15243a; border-left: 1px solid #24374f; padding: 20px; overflow-y: auto; }
+  #panel h1 { font-size: 17px; margin: 0 0 10px; }
+  #panel h2 { font-size: 13px; color: #7fa3c9; margin: 16px 0 6px; font-weight: normal; letter-spacing: 1px; }
+  #panel ul { margin: 0; padding-left: 18px; }
+  #panel li { font-size: 13px; line-height: 1.8; }
+  .tag { display: inline-block; background: #1f3552; color: #8fc0ee; padding: 2px 10px; border-radius: 10px; font-size: 12px; }
+  #tip { position: absolute; left: 16px; top: 16px; font-size: 12px; color: #8aa4bf; line-height: 1.9; background: rgba(21,36,58,.88); padding: 10px 14px; border-radius: 8px; }
+  .dot { font-size: 14px; }
+  .btn { margin-top: 16px; background: #2b6cb0; color: #fff; border: none; padding: 7px 14px; border-radius: 6px; font-size: 13px; cursor: pointer; }
+  .btn:hover { background: #3a83cf; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="graph">
+    <div id="tip">
+      拖拽节点移动 ｜ 滚轮缩放画布 ｜ 单击节点查看详情<br>
+      <span class="dot" style="color:#4fa3ff">●</span> 用户
+      <span class="dot" style="color:#27c1a4">●</span> 网关
+      <span class="dot" style="color:#ffb454">●</span> 传感器
+      <span class="dot" style="color:#e56b6f">●</span> 执行器
+      <span class="dot" style="color:#a78bfa">●</span> 位置
+    </div>
+    <svg id="canvas"></svg>
+  </div>
+  <aside id="panel">
+    <h1>设备详情</h1>
+    <p style="color:#8aa4bf;font-size:13px;line-height:1.8;">点击左侧图谱节点，查看该实体的属性与动作。</p>
+  </aside>
+</div>
+
+<script>
+const color = {
+  User: "#4fa3ff",
+  Gateway: "#27c1a4",
+  Sensor: "#ffb454",
+  Actuator: "#e56b6f",
+  Location: "#a78bfa"
+};
+
+const nodes = [
+  { id: "U1", name: "用户 张三", type: "User",
+    attrs: ["userId: U001", "userName: 张三", "role: 普通用户"],
+    acts: ["浏览知识图谱", "查看设备详情", "下发控制指令"] },
+  { id: "G1", name: "网关 GW-01", type: "Gateway",
+    attrs: ["gatewayId: G001", "name: 一号网关", "protocol: MQTT"],
+    acts: ["接入设备", "转发控制指令"] },
+  { id: "S1", name: "温度传感器", type: "Sensor",
+    attrs: ["sensorId: S001", "type: 温度", "value: 26.5 ℃"],
+    acts: ["读取温度值"] },
+  { id: "S2", name: "湿度传感器", type: "Sensor",
+    attrs: ["sensorId: S002", "type: 湿度", "value: 45 %"],
+    acts: ["读取湿度值"] },
+  { id: "A1", name: "继电器执行器", type: "Actuator",
+    attrs: ["actuatorId: A001", "type: 开关", "status: 空闲"],
+    acts: ["执行开关动作"] },
+  { id: "A2", name: "空调执行器", type: "Actuator",
+    attrs: ["actuatorId: A002", "type: 温度调节", "status: 空闲"],
+    acts: ["调节温度"] },
+  { id: "L1", name: "办公楼 3F", type: "Location",
+    attrs: ["locationId: L001", "address: 广州市 办公楼 3 层"], acts: [] },
+  { id: "L2", name: "仓库 A 区", type: "Location",
+    attrs: ["locationId: L002", "address: 广州市 仓库 A 区"], acts: [] }
+];
+
+const links = [
+  { source: "U1", target: "G1", label: "属于" },
+  { source: "U1", target: "A1", label: "控制" },
+  { source: "U1", target: "A2", label: "控制" },
+  { source: "G1", target: "S1", label: "连接" },
+  { source: "G1", target: "S2", label: "连接" },
+  { source: "G1", target: "A1", label: "连接" },
+  { source: "G1", target: "A2", label: "连接" },
+  { source: "G1", target: "L1", label: "位于" },
+  { source: "S1", target: "L1", label: "位于" },
+  { source: "S2", target: "L2", label: "位于" },
+  { source: "A1", target: "L2", label: "位于" },
+  { source: "A2", target: "L1", label: "位于" }
+];
+
+const svg = d3.select("#canvas");
+const width = document.getElementById("graph").clientWidth;
+const height = document.getElementById("graph").clientHeight;
+const g = svg.append("g");
+
+svg.call(
+  d3.zoom().scaleExtent([0.3, 3]).on("zoom", (e) => g.attr("transform", e.transform))
+);
+
+const sim = d3.forceSimulation(nodes)
+  .force("link", d3.forceLink(links).id(d => d.id).distance(150))
+  .force("charge", d3.forceManyBody().strength(-700))
+  .force("center", d3.forceCenter(width / 2, height / 2))
+  .force("collide", d3.forceCollide(70));
+
+const link = g.selectAll(".link").data(links).join("line").attr("class", "link");
+const linkLabel = g.selectAll(".link-label").data(links).join("text")
+  .attr("class", "link-label").text(d => d.label);
+
+const node = g.selectAll(".node").data(nodes).join("g")
+  .attr("class", "node")
+  .call(d3.drag()
+    .on("start", (e, d) => { if (!e.active) sim.alphaTarget(0.3).restart(); d.fx = d.x; d.fy = d.y; })
+    .on("drag", (e, d) => { d.fx = e.x; d.fy = e.y; })
+    .on("end", (e, d) => { if (!e.active) sim.alphaTarget(0); d.fx = null; d.fy = null; }))
+  .on("click", (e, d) => showDetail(d));
+
+node.append("circle").attr("r", 28).attr("fill", d => color[d.type]);
+node.append("text").attr("y", 46).text(d => d.name);
+
+sim.on("tick", () => {
+  link.attr("x1", d => d.source.x).attr("y1", d => d.source.y)
+      .attr("x2", d => d.target.x).attr("y2", d => d.target.y);
+  linkLabel.attr("x", d => (d.source.x + d.target.x) / 2)
+           .attr("y", d => (d.source.y + d.target.y) / 2 - 6);
+  node.attr("transform", d => `translate(${d.x},${d.y})`);
+});
+
+function showDetail(d) {
+  node.classed("sel", n => n === d);
+  const acts = (d.acts && d.acts.length)
+    ? `<ul>${d.acts.map(a => `<li>${a}</li>`).join("")}</ul>`
+    : `<p style="color:#7fa3c9;font-size:13px;">—</p>`;
+  document.getElementById("panel").innerHTML = `
+    <h1>${d.name}</h1>
+    <p><span class="tag">${d.type}</span></p>
+    <h2>属性</h2>
+    <ul>${d.attrs.map(a => `<li>${a}</li>`).join("")}</ul>
+    <h2>动作</h2>
+    ${acts}
+    <button class="btn" onclick="alert('演示：已向【${d.name}】下发控制指令（原型仅演示界面交互，不连接真实后端与设备）')">
+      演示：下发控制指令
+    </button>
+  `;
+}
+</script>
+</body>
+</html>

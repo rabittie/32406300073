@@ -1,0 +1,28 @@
+@startuml
+package "前端展示层" {
+  [图谱可视化UI] as UI
+  [设备详情与控制面板] as Panel
+}
+
+package "后端服务层" {
+  [图谱查询服务] as GraphService
+  [设备控制服务] as DeviceService
+  [设备管理服务] as DeviceManageService
+}
+
+package "数据存储层" {
+  database "Neo4j图数据库" as Neo4j
+}
+
+package "设备接入层" {
+  [网关模拟/接入] as Gateway
+  [传感器/执行器模拟] as Device
+}
+
+UI --> GraphService : HTTP/REST
+Panel --> DeviceService : HTTP/REST
+GraphService --> Neo4j : Bolt/Cypher
+DeviceService --> Gateway : MQTT/HTTP
+Gateway --> Device : 设备协议
+DeviceManageService --> Neo4j : 节点与关系维护
+@enduml

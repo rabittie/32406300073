@@ -1,0 +1,47 @@
+@startuml
+skinparam classAttributeIconSize 0
+
+class User {
+  - userId : String
+  - userName : String
+  - role : String
+  + browseGraph() : void
+  + viewDeviceDetail(deviceId : String) : void
+  + sendCommand(actuatorId : String, action : String) : void
+}
+
+class Gateway {
+  - gatewayId : String
+  - name : String
+  - protocol : String
+  + connectDevice(deviceId : String) : void
+  + forwardCommand(actuatorId : String, action : String) : void
+}
+
+class Sensor {
+  - sensorId : String
+  - type : String
+  - value : Double
+  + readValue() : Double
+}
+
+class Actuator {
+  - actuatorId : String
+  - type : String
+  - status : String
+  + executeAction(action : String) : boolean
+}
+
+class Location {
+  - locationId : String
+  - address : String
+}
+
+User "1" -- "0..*" Gateway : 属于
+User "1" -- "0..*" Actuator : 控制
+Gateway "1" -- "0..*" Sensor : 连接
+Gateway "1" -- "0..*" Actuator : 连接
+Gateway "0..*" -- "1" Location : 位于
+Sensor "0..*" -- "1" Location : 位于
+Actuator "0..*" -- "1" Location : 位于
+@enduml

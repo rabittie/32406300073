@@ -1,0 +1,23 @@
+@startuml
+node "客户端浏览器" as Browser {
+  component "图谱可视化前端" as WebUI
+}
+
+node "Web后端服务器" as Server {
+  component "图谱查询服务" as GraphService
+  component "设备控制服务" as DeviceService
+}
+
+node "图数据库服务器" as DBServer {
+  database "Neo4j" as Neo4j
+}
+
+node "物联网网关/设备层" as IoT {
+  component "网关" as Gateway
+  component "传感器/执行器" as Device
+}
+
+Browser -- Server : HTTP/HTTPS
+Server -- DBServer : Bolt
+Server -- IoT : MQTT/HTTP
+@enduml

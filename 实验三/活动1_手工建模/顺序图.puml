@@ -1,0 +1,44 @@
+@startuml
+actor User
+participant "图谱可视化前端" as UI
+participant "图谱查询服务" as GraphService
+participant "设备控制服务" as DeviceService
+database "Neo4j图数据库" as Neo4j
+participant "网关" as Gateway
+participant "执行器" as Actuator
+
+User -> UI : 点击执行器节点并选择控制动作
+activate UI
+UI -> GraphService : 查询节点与关系(nodeId)
+activate GraphService
+GraphService -> Neo4j : MATCH (n)-[r]-(m) WHERE n.id = $id RETURN n,r,m
+Neo4j --> GraphService : 节点与关系数据
+GraphService --> UI : 返回设备详情与可执行动作
+deactivate GraphService
+
+UI -> DeviceService : sendCommand(actuatorId, action)
+activate DeviceService
+DeviceService -> Gateway : 转发控制指令
+activate Gateway
+Gateway -> Actuator : 执行动作
+activate Actuator
+alt 设备在线且执行成功
+  Actuator --> Gateway : 返回成功
+  Gateway --> DeviceService : 返回成功
+  DeviceService -> Neo4j : 更新执行器状态
+  activate Neo4j
+  Neo4j --> DeviceService : 更新成功
+  deactivate Neo4j
+  DeviceService --> UI : 返回成功
+  UI --> User : 刷新节点状态并提示成功
+else 设备离线或执行失败
+  Actuator --> Gateway : 返回失败
+  Gateway --> DeviceService : 返回失败
+  DeviceService --> UI : 返回失败
+  UI --> User : 提示设备无响应或执行失败
+end
+deactivate Actuator
+deactivate Gateway
+deactivate DeviceService
+deactivate UI
+@enduml
